@@ -9,7 +9,7 @@
 // @name:fr      YouTube Aperçu des Miniatures — Lecteur Popup Épuré
 // @namespace    https://greasyfork.org/en/users/1575945-star-tanuki07
 // @homepageURL  https://github.com/Startanuki07
-// @version      1.6.0.6
+// @version      1.6.0.7
 // @license      MIT
 // @author       Star_tanuki07
 // @icon         https://www.youtube.com/s/desktop/3748dff5/img/favicon_48.png
@@ -101,8 +101,8 @@
 
     const style = document.createElement("style");
     style.textContent = `
-    #masthead-container, ytd-masthead, #secondary, #related, #comments,
-    ytd-comments, #below, ytd-watch-metadata, ytd-playlist-panel-renderer, #chat-container,
+    #masthead-container, ytd-masthead, #secondary, #related,
+    #below, ytd-watch-metadata, ytd-playlist-panel-renderer, #chat-container,
     tp-yt-paper-toast, yt-notification-action-renderer, yt-confirm-dialog-renderer,
     ytd-single-option-survey-renderer, ytd-upsell-dialog-renderer,
     ytd-mealbar-promo-renderer, ytd-enforcement-message-view-model,
@@ -112,6 +112,8 @@
     button[aria-label*="カード"], button[aria-label*="Card"],
     .yt-spec-button-shape-next--overlay,
     .ytp-pause-overlay, .ytp-watermark { display: none !important; }
+    #comments:not(ytd-engagement-panel-section-list-renderer *),
+    ytd-comments:not(ytd-engagement-panel-section-list-renderer *) { display: none !important; }
     .html5-video-player { overflow: visible !important; }
     #ytd-player { overflow: visible !important; }
     video[style*="top: -"] { top: -9999px !important; }
