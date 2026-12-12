@@ -9,7 +9,7 @@
 // @name:fr      YouTube Aperçu des Miniatures — Lecteur Popup Épuré
 // @namespace    https://greasyfork.org/en/users/1575945-star-tanuki07
 // @homepageURL  https://github.com/Startanuki07
-// @version      1.6.0.3
+// @version      1.6.0.6
 // @license      MIT
 // @author       Star_tanuki07
 // @icon         https://www.youtube.com/s/desktop/3748dff5/img/favicon_48.png
@@ -76,6 +76,13 @@
   };
 
   window.addEventListener('beforeunload', () => CleanupManager.cleanup());
+
+  const _ttPolicy = (() => {
+    if (typeof trustedTypes === 'undefined' || !trustedTypes.createPolicy) return null;
+    try { return trustedTypes.createPolicy('ytcpp-html', { createHTML: s => s }); }
+    catch (_) { return null; }
+  })();
+  const setHTML = (el, val) => { el.innerHTML = _ttPolicy ? _ttPolicy.createHTML(val) : val; };
 
   if (window.self !== window.top) {
     const ID = "embedded-youtube-fix";
@@ -2703,7 +2710,7 @@
       }
       dropdown._anchor = anchorBtn;
 
-      dropdown.innerHTML = "";
+      setHTML(dropdown, "");
       if (label) {
         const lbl = document.createElement("div");
         lbl.className = "yt-dd-label";
@@ -3326,11 +3333,11 @@
     const copyBtn = document.createElement("div");
     copyBtn.title = txt("copy_url");
     copyBtn.style.cssText = btnBaseCSS + "display:flex; align-items:center; justify-content:center; width:20px; height:20px;";
-    copyBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+    setHTML(copyBtn, `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
       fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="8" y="8" width="13" height="13" rx="2"/>
       <path d="M3 16V5a2 2 0 0 1 2-2h9"/>
-    </svg>`;
+    </svg>`);
     copyBtn.onmouseenter = () => { copyBtn.style.color = "#fff"; copyBtn.style.background = "rgba(62,166,255,0.3)"; };
     copyBtn.onmouseleave = () => { copyBtn.style.color = "#888"; copyBtn.style.background = "transparent"; };
     const svgSnapshot = copyBtn.innerHTML;
@@ -3338,18 +3345,18 @@
       e.stopPropagation();
       const url = `https://www.youtube.com/watch?v=${videoId}`;
       navigator.clipboard.writeText(url).then(() => {
-        copyBtn.innerHTML = "✓";
+        setHTML(copyBtn, "✓");
         copyBtn.style.color = "#4caf50";
-        setTimeout(() => { copyBtn.innerHTML = svgSnapshot; copyBtn.style.color = "#888"; }, 1500);
+        setTimeout(() => { setHTML(copyBtn, svgSnapshot); copyBtn.style.color = "#888"; }, 1500);
       }).catch(() => {
         const ta = document.createElement("textarea");
         ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0";
         document.body.appendChild(ta); ta.select();
         document.execCommand("copy");
         ta.remove();
-        copyBtn.innerHTML = "✓";
+        setHTML(copyBtn, "✓");
         copyBtn.style.color = "#4caf50";
-        setTimeout(() => { copyBtn.innerHTML = svgSnapshot; copyBtn.style.color = "#888"; }, 1500);
+        setTimeout(() => { setHTML(copyBtn, svgSnapshot); copyBtn.style.color = "#888"; }, 1500);
       });
     };
 
@@ -3648,7 +3655,7 @@
     let _searchDebounce = null;
 
     const load = (pt = "") => {
-      content.innerHTML = "";
+      setHTML(content, "");
       const loadDiv = document.createElement("div");
       loadDiv.style.cssText = "text-align:center;color:#aaa;padding:20px;";
       loadDiv.textContent = txt("c_loading");
@@ -3658,11 +3665,11 @@
       const max = document.getElementById("c_count").value;
 
       fetchComments(videoId, order, parseInt(max), pt, (data, error) => {
-        content.innerHTML = "";
+        setHTML(content, "");
         if (error) {
           const errDiv = document.createElement("div");
           errDiv.style.color = "#f66";
-          errDiv.textContent = error.message;
+          errDiv.textContent = cleanHTML(error.message);
           content.appendChild(errDiv);
           return;
         }
@@ -3683,7 +3690,7 @@
     };
 
     const render = (list) => {
-      content.innerHTML = "";
+      setHTML(content, "");
       list.forEach((c) => {
         const div = document.createElement("div");
         div.style.cssText = "border-bottom:1px solid #333; padding:10px 0;";
@@ -3815,7 +3822,8 @@
 
   function cleanHTML(text) {
     try {
-      const doc = new DOMParser().parseFromString(text, "text/html");
+      const html = _ttPolicy ? _ttPolicy.createHTML(text) : text;
+      const doc = new DOMParser().parseFromString(html, "text/html");
       return doc.body.textContent || "";
     } catch (_) {
       return text.replace(/<[^>]*>/g, "");
