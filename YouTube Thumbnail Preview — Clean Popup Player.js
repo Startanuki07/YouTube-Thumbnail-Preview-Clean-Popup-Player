@@ -9,7 +9,7 @@
 // @name:fr      YouTube Aperçu des Miniatures — Lecteur Popup Épuré
 // @namespace    https://greasyfork.org/en/users/1575945-star-tanuki07
 // @homepageURL  https://github.com/Startanuki07
-// @version      1.6.0.7
+// @version      1.6.0.8
 // @license      MIT
 // @author       Star_tanuki07
 // @icon         https://www.youtube.com/s/desktop/3748dff5/img/favicon_48.png
@@ -2407,6 +2407,17 @@
     container.style.width  = size.width;
     container.style.height = size.height;
   }
+
+  let _resizeDebounceTimer = null;
+  CleanupManager.addListener(window, "resize", () => {
+    clearTimeout(_resizeDebounceTimer);
+    _resizeDebounceTimer = setTimeout(() => {
+      if (!persistentOverlay) return;
+      if (persistentOverlay.style.visibility === "hidden") return;
+      const container = persistentOverlay.querySelector("div");
+      if (container) applySize(container, persistentOverlay._isShorts);
+    }, 150);
+  });
 
   function showPlayer(overlay, videoId, shorts = false) {
     if (!overlay || !videoId) return;
