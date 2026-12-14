@@ -9,7 +9,7 @@
 // @name:fr      YouTube Aperçu des Miniatures — Lecteur Popup Épuré
 // @namespace    https://greasyfork.org/en/users/1575945-star-tanuki07
 // @homepageURL  https://github.com/Startanuki07
-// @version      1.6.0.8
+// @version      1.6.1.0
 // @license      MIT
 // @author       Star_tanuki07
 // @icon         https://www.youtube.com/s/desktop/3748dff5/img/favicon_48.png
@@ -265,6 +265,14 @@
       } catch (_) {}
     };
 
+    const _sbNoticeToPage = (text, fallbackMs) => {
+      try {
+        window.parent.postMessage(JSON.stringify({ type: "SB_NOTICE", text }), "*");
+      } catch (_) {
+        _sbToast(text, fallbackMs);
+      }
+    };
+
     const _sponsorTimeupdateHandler = (ev) => {
       if (!_sponsorSegments.length) return;
       if (performance.now() - _sponsorLastSkipAt < 300) return;
@@ -326,9 +334,9 @@
                 _sbToast(noticeText, 3500, { persistent: true });
               }
             } else if (data.status === "none") {
-              _sbToast("🛡️ SponsorBlock: no segments for this video", 3000);
+              _sbNoticeToPage("🛡️ SponsorBlock: no segments for this video", 3000);
             } else if (data.status === "error") {
-              _sbToast(`🛡️ SponsorBlock: API unavailable${data.http ? ` (HTTP ${data.http})` : ""}`, 3500);
+              _sbNoticeToPage(`🛡️ SponsorBlock: API unavailable${data.http ? ` (HTTP ${data.http})` : ""}`, 3500);
             }
           }
         }
@@ -550,6 +558,13 @@
       return DEFAULTS[key];
     }
   };
+
+  try {
+    if (!GM_getValue("ytMigr_testModeOff", false)) {
+      if (GM_getValue("ytSponsorBlockTestMode", false) === true) GM_setValue("ytSponsorBlockTestMode", false);
+      GM_setValue("ytMigr_testModeOff", true);
+    }
+  } catch (_) {}
 
   const LANG_DICT = {
     panel_title: {
@@ -883,6 +898,26 @@
       es: "Clave API eliminada",
       "pt-BR": "Chave API excluída",
       fr: "Clé API supprimée",
+    },
+    api_show: {
+      en: "Show API Key",
+      "zh-TW": "顯示 API Key",
+      "zh-CN": "显示 API Key",
+      ja: "APIキーを表示",
+      ko: "API 키 표시",
+      es: "Mostrar clave API",
+      "pt-BR": "Mostrar chave API",
+      fr: "Afficher la clé API",
+    },
+    api_hide: {
+      en: "Hide API Key",
+      "zh-TW": "隱藏 API Key",
+      "zh-CN": "隐藏 API Key",
+      ja: "APIキーを非表示",
+      ko: "API 키 숨기기",
+      es: "Ocultar clave API",
+      "pt-BR": "Ocultar chave API",
+      fr: "Masquer la clé API",
     },
 
     lang_switch_title: {
@@ -1427,15 +1462,6 @@
   let ytUserInteracting = false;
 
   const ID = "embedded-youtube-fix";
-  const _crashDetectorHandler = (e) => {
-    if (e.data === ID) {
-      e.stopImmediatePropagation();
-      if (document.querySelector(".ytp-error")) {
-        e.source?.postMessage(ID, e.origin);
-      }
-    }
-  };
-  CleanupManager.addListener(window, "message", _crashDetectorHandler);
 
   GM_registerMenuCommand("⚙️ Open Settings", createControlPanel);
   GM_registerMenuCommand("🔑 Import API Key", () => showApiKeyPrompt());
@@ -1696,6 +1722,8 @@
   document.body.appendChild(_sfPlay);
   document.body.appendChild(_sfComment);
 
+  const IS_TOUCH = window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+
   let _sfxAnchor = null;
   let _sfxZone = null;
   let _sfxHideTimer = null;
@@ -1788,18 +1816,19 @@
 
   function _sfxActivate(zone) {
     if (document.body.classList.contains("yt-panel-open") ||
-        document.body.classList.contains("yt-preview-playing")) return;
+        document.body.classList.contains("yt-preview-playing")) return false;
     clearTimeout(_sfxHideTimer);
     _sfxHideTimer = null;
     if (_sfxZone && _sfxZone.thumbEl === zone.thumbEl) {
       _sfxZone = zone;
       _sfxAnchor = zone.anchor;
-      return;
+      return false;
     }
     _sfxReleaseHost();
     _sfxZone = zone;
     zone.thumbEl.classList.add("yt-sfx-hosting");
     _sfxShow(zone.thumbEl, zone.anchor);
+    return true;
   }
 
   const _sfxInRect = (r, x, y, pad) =>
@@ -1833,25 +1862,45 @@
     }
   }
 
-  CleanupManager.addListener(document, "mousemove", (e) => {
-    _sfxPx = e.clientX;
-    _sfxPy = e.clientY;
-    if (_sfxZone && !_sfxRaf) _sfxRaf = requestAnimationFrame(_sfxCheck);
-  }, { passive: true, capture: true });
+  if (IS_TOUCH) {
+    CleanupManager.addListener(document, "click", (e) => {
+      const t = e.target;
+      if (t === _sfPlay || t === _sfComment) return;
+      const zone = _sfxResolve(t);
+      if (zone) {
+        if (_sfxActivate(zone)) { e.preventDefault(); e.stopPropagation(); }
+        return;
+      }
+      if (_sfxZone) _sfxHide();
+    }, { capture: true });
 
-  CleanupManager.addListener(document, "mouseover", (e) => {
-    _sfxPx = e.clientX;
-    _sfxPy = e.clientY;
-    const t = e.target;
-    if (t === _sfPlay || t === _sfComment || (_sfxZone && _sfxZone.zoneEl.contains(t))) {
-      clearTimeout(_sfxHideTimer);
-      _sfxHideTimer = null;
-      return;
-    }
-    const zone = _sfxResolve(t);
-    if (zone) { _sfxActivate(zone); return; }
-    if (_sfxZone && !_sfxRaf) _sfxRaf = requestAnimationFrame(_sfxCheck);
-  }, { passive: true, capture: true });
+    CleanupManager.addListener(document, "touchstart", (e) => {
+      if (!_sfxZone) return;
+      const t = e.target;
+      if (t === _sfPlay || t === _sfComment || _sfxZone.zoneEl.contains(t)) return;
+      _sfxHide();
+    }, { passive: true, capture: true });
+  } else {
+    CleanupManager.addListener(document, "mousemove", (e) => {
+      _sfxPx = e.clientX;
+      _sfxPy = e.clientY;
+      if (_sfxZone && !_sfxRaf) _sfxRaf = requestAnimationFrame(_sfxCheck);
+    }, { passive: true, capture: true });
+
+    CleanupManager.addListener(document, "mouseover", (e) => {
+      _sfxPx = e.clientX;
+      _sfxPy = e.clientY;
+      const t = e.target;
+      if (t === _sfPlay || t === _sfComment || (_sfxZone && _sfxZone.zoneEl.contains(t))) {
+        clearTimeout(_sfxHideTimer);
+        _sfxHideTimer = null;
+        return;
+      }
+      const zone = _sfxResolve(t);
+      if (zone) { _sfxActivate(zone); return; }
+      if (_sfxZone && !_sfxRaf) _sfxRaf = requestAnimationFrame(_sfxCheck);
+    }, { passive: true, capture: true });
+  }
 
   CleanupManager.addListener(document, "mouseout", (e) => {
     if (e.relatedTarget === null && _sfxZone) {
@@ -2554,7 +2603,6 @@
   }
 
   function attachIframeWatchdog(iframeRef, getCurrentVideoId) {
-    const ID = "embedded-youtube-fix";
     let failCount = 0;
     const MAX_FAIL = 5;
     const ref = { el: iframeRef };
@@ -2942,6 +2990,22 @@
     });
   }
 
+  const _PANEL_SKIP_KEYS = new Set(["yt_comment_api_key", "ytPlayerSizeIndex", "ytLanguage"]);
+  const _readPanelValue = (el) =>
+    el.type === "checkbox" ? el.checked
+      : el.type === "range" ? parseFloat(el.value)
+      : el.value;
+  
+  const _collectPanelSettings = () => {
+    const out = [];
+    for (const k in DEFAULTS) {
+      if (_PANEL_SKIP_KEYS.has(k)) continue;
+      const el = document.getElementById(k);
+      if (el) out.push([k, _readPanelValue(el)]);
+    }
+    return out;
+  };
+
   function createControlPanel() {
     document.getElementById("yt-master-control-panel")?.remove();
     const p = document.createElement("div");
@@ -3203,18 +3267,7 @@
         const targetLang = e.target.value;
         if (targetLang === currentLang) return;
 
-        for (let k in DEFAULTS) {
-          if (["yt_comment_api_key", "ytPlayerSizeIndex", "ytLanguage"].includes(k)) continue;
-          const el = document.getElementById(k);
-          if (el) {
-            GM_setValue(
-              k,
-              el.type === "checkbox" ? el.checked
-                : el.type === "range" ? parseFloat(el.value)
-                : el.value,
-            );
-          }
-        }
+        for (const [k, v] of _collectPanelSettings()) GM_setValue(k, v);
 
         showLangSwitchDialog(
           targetLang,
@@ -3252,17 +3305,7 @@
       saveBtn.textContent = "⏳ ...";
       saveBtn.style.opacity = "0.7";
 
-      const writes = [];
-      for (let k in DEFAULTS) {
-        if (["yt_comment_api_key", "ytPlayerSizeIndex", "ytLanguage"].includes(k)) continue;
-        const el = document.getElementById(k);
-        if (el) {
-          const val = el.type === "checkbox" ? el.checked
-                    : el.type === "range"    ? parseFloat(el.value)
-                    : el.value;
-          writes.push(Promise.resolve(GM_setValue(k, val)));
-        }
-      }
+      const writes = _collectPanelSettings().map(([k, v]) => Promise.resolve(GM_setValue(k, v)));
       await Promise.all(writes);
 
       saveBtn.textContent = txt("save_done");
@@ -3320,10 +3363,12 @@
       background: linear-gradient(180deg, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 100%);
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 8px; cursor: grab; user-select: none;
-      opacity: 0; transition: opacity 0.2s; z-index: 10;
+      opacity: ${IS_TOUCH ? "1" : "0"}; transition: opacity 0.2s; z-index: 10;
     `;
-    mini.addEventListener("mouseenter", () => { handle.style.opacity = "1"; });
-    mini.addEventListener("mouseleave", () => { if (!isDragging) handle.style.opacity = "0"; });
+    if (!IS_TOUCH) {
+      mini.addEventListener("mouseenter", () => { handle.style.opacity = "1"; });
+      mini.addEventListener("mouseleave", () => { if (!isDragging) handle.style.opacity = "0"; });
+    }
 
     const handleLeft = document.createElement("span");
     handleLeft.style.cssText = "display:flex; align-items:center; flex:1; min-width:0;";
@@ -3416,33 +3461,49 @@
     mini.appendChild(handle);
     document.body.appendChild(mini);
 
-    handle.addEventListener("mousedown", (e) => {
+    const _dragXY = (e) => {
+      const t = e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0];
+      return t ? { x: t.clientX, y: t.clientY } : { x: e.clientX, y: e.clientY };
+    };
+
+    const onDragStart = (e) => {
       if (rightBtns.contains(e.target)) return;
       isDragging = true;
       const r = mini.getBoundingClientRect();
-      ox = e.clientX - r.left;
-      oy = e.clientY - r.top;
+      const { x, y } = _dragXY(e);
+      ox = x - r.left;
+      oy = y - r.top;
       handle.style.cursor = "grabbing";
       mini.style.boxShadow = "0 8px 32px rgba(0,0,0,0.95)";
       e.preventDefault();
-    });
+    };
+    handle.addEventListener("mousedown", onDragStart);
+    if (IS_TOUCH) handle.addEventListener("touchstart", onDragStart, { signal });
 
-    document.addEventListener("mousemove", (e) => {
+    const onDragMove = (e) => {
       if (!isDragging) return;
+      const { x, y } = _dragXY(e);
       const maxX = window.innerWidth  - mini.offsetWidth;
       const maxY = window.innerHeight - mini.offsetHeight;
-      mini.style.left  = Math.min(maxX, Math.max(0, e.clientX - ox)) + "px";
-      mini.style.top   = Math.min(maxY, Math.max(0, e.clientY - oy)) + "px";
+      mini.style.left  = Math.min(maxX, Math.max(0, x - ox)) + "px";
+      mini.style.top   = Math.min(maxY, Math.max(0, y - oy)) + "px";
       mini.style.right = "auto";
-    }, { signal });
+    };
+    document.addEventListener("mousemove", onDragMove, { signal });
+    if (IS_TOUCH) document.addEventListener("touchmove", onDragMove, { signal, passive: true });
 
-    document.addEventListener("mouseup", (e) => {
+    const onDragEnd = () => {
       if (!isDragging) return;
       isDragging = false;
       handle.style.cursor = "grab";
       mini.style.boxShadow = "0 4px 24px rgba(0,0,0,0.8)";
-      if (!mini.matches(":hover")) handle.style.opacity = "0";
-    }, { signal });
+      if (!IS_TOUCH && !mini.matches(":hover")) handle.style.opacity = "0";
+    };
+    document.addEventListener("mouseup", onDragEnd, { signal });
+    if (IS_TOUCH) {
+      document.addEventListener("touchend", onDragEnd, { signal });
+      document.addEventListener("touchcancel", onDragEnd, { signal });
+    }
 
     window.addEventListener("beforeunload", () => dragAbort.abort(), { signal, once: true });
   }
@@ -3944,11 +4005,73 @@
     _p.style.cssText = "color:#aaa;font-size:14px;";
     _p.textContent = txt("api_desc");
 
+    const _inputWrap = document.createElement("div");
+    _inputWrap.style.cssText = "position:relative;width:90%;margin:10px auto;";
+
     const _input = document.createElement("input");
-    _input.type = "text";
+    _input.type = "password";
     _input.id = "k_input";
     _input.placeholder = "API Key";
-    _input.style.cssText = "width:90%;padding:8px;margin:10px 0;background:#111;border:1px solid #444;color:white;";
+    _input.autocomplete = "off";
+    _input.spellcheck = false;
+    _input.setAttribute("autocapitalize", "off");
+    _input.setAttribute("data-lpignore", "true");
+    _input.setAttribute("data-1p-ignore", "true");
+    _input.style.cssText = "width:100%;box-sizing:border-box;padding:8px 36px 8px 8px;margin:0;background:#111;border:1px solid #444;color:white;";
+
+    const _SVG_NS = "http://www.w3.org/2000/svg";
+    const _mkEyeSvg = (crossed) => {
+      const svg = document.createElementNS(_SVG_NS, "svg");
+      for (const [k, v] of Object.entries({
+        viewBox: "0 0 24 24", width: "18", height: "18", fill: "none", stroke: "currentColor",
+        "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true",
+      })) svg.setAttribute(k, v);
+      const add = (tag, attrs) => {
+        const el = document.createElementNS(_SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        svg.appendChild(el);
+      };
+      if (crossed) {
+        add("path", { d: "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" });
+        add("line", { x1: "1", y1: "1", x2: "23", y2: "23" });
+      } else {
+        add("path", { d: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" });
+        add("circle", { cx: "12", cy: "12", r: "3" });
+      }
+      return svg;
+    };
+
+    const _eyeBtn = document.createElement("button");
+    _eyeBtn.type = "button";
+    _eyeBtn.id = "k_eye";
+    _eyeBtn.style.cssText = `
+          position:absolute;right:4px;top:50%;transform:translateY(-50%);
+          width:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;
+          background:transparent;border:none;border-radius:4px;color:#aaa;cursor:pointer;
+      `;
+    _eyeBtn.onmouseenter = () => { _eyeBtn.style.color = "#fff"; };
+    _eyeBtn.onmouseleave = () => { _eyeBtn.style.color = "#aaa"; };
+    _eyeBtn.onmousedown = (e) => e.preventDefault();
+    let _revealed = false;
+    const _syncEye = () => {
+      _input.type = _revealed ? "text" : "password";
+      const label = txt(_revealed ? "api_hide" : "api_show");
+      _eyeBtn.setAttribute("aria-label", label);
+      _eyeBtn.title = label;
+      _eyeBtn.setAttribute("aria-pressed", String(_revealed));
+      _eyeBtn.textContent = "";
+      _eyeBtn.appendChild(_mkEyeSvg(_revealed));
+    };
+    _eyeBtn.onclick = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      _revealed = !_revealed;
+      _syncEye();
+    };
+    _syncEye();
+
+    _inputWrap.appendChild(_input);
+    _inputWrap.appendChild(_eyeBtn);
 
     const _btnRow = document.createElement("div");
     _btnRow.style.cssText = "display:flex;justify-content:center;gap:10px;";
@@ -3977,7 +4100,7 @@
 
     box.appendChild(_h3);
     box.appendChild(_p);
-    box.appendChild(_input);
+    box.appendChild(_inputWrap);
     box.appendChild(_btnRow);
     box.appendChild(_linkRow);
 
