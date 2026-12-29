@@ -9,7 +9,7 @@
 // @name:fr      YouTube Aperçu des Miniatures — Lecteur Popup Épuré
 // @namespace    https://greasyfork.org/en/users/1575945-star-tanuki07
 // @homepageURL  https://github.com/Startanuki07
-// @version      2.1.0.0
+// @version      2.1.1.0
 // @license      MIT
 // @author       Star_tanuki07
 // @icon         https://www.youtube.com/s/desktop/3748dff5/img/favicon_48.png
@@ -337,6 +337,8 @@
     .html5-video-player { width: 100vw !important; height: 100vh !important; }
     ytd-reel-video-renderer #overlay, ytd-reel-player-overlay-renderer, ytd-reel-player-header-renderer, ytd-shorts-player-controls, ytd-reel-player-endpoint, #shorts-player-controls, ytd-shorts .ytd-reel-player-overlay-renderer, ytd-reel-video-renderer .overlay, #reel-player-overlay-renderer, .ytd-reel-player-overlay-renderer, ytd-shorts-bottom-action-bar-renderer { display: none !important; opacity: 0 !important; pointer-events: none !important; visibility: hidden !important; }
     .yt-cpp-own .ytp-unmute { display: none !important; }
+    .yt-cpp-no-endscreen .html5-endscreen, .yt-cpp-no-endscreen .ytp-ce-element,
+    .yt-cpp-no-endscreen .ytp-fullscreen-grid { display: none !important; }
     `;
     if (document.head) {
       document.head.appendChild(style);
@@ -378,6 +380,7 @@
         const video = document.querySelector("video");
         const player = document.getElementById("movie_player");
         if (data.type === "SET_SPEED" && video) video.playbackRate = data.value;
+        if (data.type === "SET_END_SCREEN") document.documentElement.classList.toggle("yt-cpp-no-endscreen", !data.value);
         if (data.type === "SPONSOR_SEGMENTS" && Array.isArray(data.value)) _sbSession.applySegments(data);
         if (data.type === "GET_QUALITY" && player?.getAvailableQualityLevels) {
           window.parent.postMessage(JSON.stringify({ type: "QUALITY_LIST", levels: player.getAvailableQualityLevels(), current: player.getPlaybackQuality() }), "*");
@@ -568,6 +571,7 @@
     ytSponsorBlockTestMode: false,
     ytSponsorBlockMarkerColor: "#ffaa00",
     ytDirectPlayer: true,
+    ytShowEndScreen: true,
   };
 
   const getCfg = (key) => {
@@ -765,6 +769,7 @@
     options_expand: { en: "Show all options", "zh-TW": "平鋪所有選項", "zh-CN": "平铺所有选项", ja: "すべてのオプションを表示", ko: "모든 옵션 펼치기", es: "Mostrar todas las opciones", "pt-BR": "Mostrar todas as opções", fr: "Afficher toutes les options" },
     btns_hover_only: { en: "Show player buttons only on edge hover", "zh-TW": "播放器按鈕僅在滑鼠移到邊緣時顯示", "zh-CN": "播放器按钮仅在鼠标移到边缘时显示", ja: "端にカーソルを置いた時のみボタンを表示", ko: "가장자리에 마우스를 올릴 때만 버튼 표시", es: "Botones solo al apuntar al borde", "pt-BR": "Botões só ao apontar para a borda", fr: "Boutons uniquement au survol du bord" },
     pin_buttons: { en: "Keep buttons visible", "zh-TW": "固定顯示按鈕", "zh-CN": "固定显示按钮", ja: "ボタンを常に表示", ko: "버튼 항상 표시", es: "Mantener botones visibles", "pt-BR": "Manter botões visíveis", fr: "Toujours afficher les boutons" },
+    end_screen: { en: "Show end screens and recommendations", "zh-TW": "顯示片尾推薦與結束畫面", "zh-CN": "显示片尾推荐与结束画面", ja: "終了画面とおすすめ動画を表示", ko: "최종 화면 및 추천 동영상 표시", es: "Mostrar pantallas finales y recomendaciones", "pt-BR": "Mostrar telas finais e recomendações", fr: "Afficher les écrans de fin et les recommandations" },
     dock_bar: { en: "Drag or click to move the options in or out of the player", "zh-TW": "拖曳或點擊：將選項列移入／移出播放器", "zh-CN": "拖动或点击：将选项栏移入／移出播放器", ja: "ドラッグまたはクリックでプレーヤー内外へ移動", ko: "드래그 또는 클릭: 옵션을 플레이어 안/밖으로 이동", es: "Arrastra o haz clic para mover las opciones dentro o fuera del reproductor", "pt-BR": "Arraste ou clique para mover as opções para dentro ou fora do player", fr: "Glissez ou cliquez pour placer les options dans ou hors du lecteur" },
     icon_size: { en: "Icon Size", "zh-TW": "符號大小", "zh-CN": "图标大小", ja: "アイコンサイズ", ko: "아이콘 크기", es: "Tamaño de icono", "pt-BR": "Tamanho do ícone", fr: "Taille de l'icône" },
     icon_opacity: {
@@ -1558,12 +1563,13 @@
         #yt-cpp-direct .ytp-size-button,
         #yt-cpp-direct .ytp-miniplayer-button,
         #yt-cpp-direct .ytp-autonav-endscreen,
-        #yt-cpp-direct .html5-endscreen,
-        #yt-cpp-direct .ytp-ce-element,
         #yt-cpp-direct .ytp-cards-button,
         #yt-cpp-direct .ytp-cards-teaser,
         #yt-cpp-direct .ytp-pause-overlay,
         #yt-cpp-direct .ytp-watermark { display: none !important; }
+        #yt-preview-popup.yt-cpp-no-endscreen #yt-cpp-direct .html5-endscreen,
+        #yt-preview-popup.yt-cpp-no-endscreen #yt-cpp-direct .ytp-ce-element,
+        #yt-preview-popup.yt-cpp-no-endscreen #yt-cpp-direct .ytp-fullscreen-grid { display: none !important; }
         #yt-master-control-panel {
             position: fixed; top: 70px; right: 20px; z-index: 2147483650;
             background: rgba(20,20,20,0.98);
@@ -1824,16 +1830,21 @@
             border-left: 0; border-bottom: 1px solid rgba(255,255,255,0.22);
         }
         #yt-preview-popup .yt-p-side #yt-p-controls #dockBtn {
-            position: absolute; top: 0; left: 244px; width: 22px; height: var(--yt-cpp-side-h);
-            border: 1px solid rgba(255,255,255,0.22); border-radius: 8px; background: rgba(40,40,40,0.8);
+            position: absolute; left: 244px; width: 22px; height: 48px;
+            top: max(0px, calc((var(--yt-cpp-side-h) - 48px) / 2));
+            border: 1px solid rgba(255,255,255,0.22); border-radius: 999px; background: rgba(40,40,40,0.8);
         }
+        #yt-preview-popup .yt-p-side #yt-p-controls #dockBtn::before { margin: 11px 0; }
         #yt-preview-popup .yt-p-side #yt-p-controls #dockBtn:hover { background: rgba(90,90,90,0.95); }
         #yt-preview-popup .yt-p-side .yt-p-tiles {
             position: absolute; top: 100%; left: 0;
             flex-direction: column; flex-wrap: nowrap;
             box-sizing: border-box; width: 240px; padding: 12px 0 0 8px; gap: 10px; overflow-y: auto;
         }
-        #yt-preview-popup .yt-p-side .yt-p-row-label { flex-basis: 100%; }
+        #yt-preview-popup .yt-p-side .yt-p-row-label { flex-basis: 100%; margin-right: 0; }
+        #yt-preview-popup .yt-p-side .yt-p-row-label::before { content: none; }
+        #yt-preview-popup .yt-p-side .yt-p-row-label::after { content: "⠿"; margin-left: auto; padding-right: 4px; color: rgba(255,255,255,0.45); }
+        #yt-preview-popup .yt-p-side .yt-p-row-label:hover::after { color: #fff; }
         #yt-preview-popup .yt-p-side .yt-p-zone { top: 0; bottom: auto; left: calc(100% - 16px); width: 60px; height: 100%; }
         #yt-preview-popup .yt-p-side .yt-p-row { justify-content: flex-start; }
         #yt-preview-popup .yt-p-side .yt-p-row + .yt-p-row { border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px; }
@@ -2366,6 +2377,13 @@
     fetchSponsorSegments(videoId, (r) => send(r.segments, r.status, r.http));
   }
 
+  const _postEndScreen = (win) =>
+    win?.postMessage(JSON.stringify({ type: "SET_END_SCREEN", value: !!getCfg("ytShowEndScreen") }), "*");
+  const _applyEndScreen = (overlay, on) => {
+    overlay.classList.toggle("yt-cpp-no-endscreen", !on);
+    try { _postEndScreen(overlay.querySelector("iframe")?.contentWindow); } catch (_) {}
+  };
+
   const _sponsorReadyHandler = (e) => {
     const frame = persistentOverlay?.querySelector("iframe");
     if (!frame || e.source !== frame.contentWindow) return;
@@ -2377,6 +2395,7 @@
       return;
     }
     if (data.type !== "SB_READY") return;
+    _postEndScreen(e.source);
     let videoId = String(data.videoId || "");
     if (!/^[\w-]{6,20}$/.test(videoId)) {
       try { videoId = new URL(frame.src).pathname.split("/")[2] || ""; } catch (_) { videoId = ""; }
@@ -2824,7 +2843,7 @@
 
   const _directTune = () => {
     const state = _directCurrent;
-    if (!state || state.tuned) return;
+    if (!state || state.tuned || !state.played) return;
     if (_directBox.querySelector(".ad-showing") || _directBox.classList.contains("ad-showing")) return;
     state.tuned = true;
     state.hooks.onContent();
@@ -2834,9 +2853,27 @@
     );
   };
 
+  const _DIRECT_LINK_ZONES = ".html5-endscreen, .ytp-ce-element, .ytp-fullscreen-grid";
+  const _onDirectLinkClick = (e) => {
+    const link = e.target.closest?.("a[href]");
+    if (!_directCurrent || !link?.closest(_DIRECT_LINK_ZONES)) return;
+    e.stopImmediatePropagation();
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    let url;
+    try { url = new URL(link.href, location.href); } catch (_) { return; }
+    if (url.protocol !== "https:" && url.protocol !== "http:") return;
+    const isVideo = url.hostname === "www.youtube.com" &&
+      (url.pathname === "/watch" || url.pathname.startsWith("/shorts/"));
+    const videoId = isVideo ? getID(url.href) : null;
+    if (videoId) showPlayer(_directCurrent.overlay, videoId, isShorts(url.href));
+    else window.open(url.href, "_blank", "noopener");
+  };
+
   const _createDirectBox = () => {
     const box = document.createElement("div");
     box.style.cssText = "width:100%;height:100%;";
+    box.addEventListener("click", _onDirectLinkClick, true);
     box.addEventListener("playing", () => {
       const state = _directCurrent;
       if (!state) { _silenceDirect(); return; }
@@ -2868,6 +2905,37 @@
     return box;
   };
 
+  const _directStatus = (videoId, fresh) => {
+    try {
+      const resp = _directPlayer()?.getPlayerResponse?.();
+      const owner = resp?.videoDetails?.videoId;
+      if (owner ? owner !== videoId : !fresh) return "";
+      return resp?.playabilityStatus?.status || "";
+    } catch (_) { return ""; }
+  };
+
+  const DIRECT_PLAYER_PARAMS = "eAFgAQ";
+
+  const _directLoad = (videoId) => {
+    const player = _directPlayer();
+    if (typeof player?.loadVideoById !== "function") return false;
+    if (typeof player.loadVideoByPlayerVars === "function") {
+      const vars = { video_id: videoId, player_params: DIRECT_PLAYER_PARAMS };
+      player.loadVideoByPlayerVars(typeof cloneInto === "function" ? cloneInto(vars, unsafeWindow) : vars);
+    } else {
+      player.loadVideoById(videoId);
+    }
+    return true;
+  };
+
+  const _directHasAds = (videoId) => {
+    try {
+      const resp = _directPlayer()?.getPlayerResponse?.();
+      if (resp?.videoDetails?.videoId !== videoId) return false;
+      return !!(resp.playerAds?.length || resp.adPlacements?.length || resp.adSlots?.length);
+    } catch (_) { return false; }
+  };
+
   function _openDirect(overlay, videoId, hooks) {
     _closeDirect();
     const host = overlay.querySelector("#yt-cpp-direct");
@@ -2878,21 +2946,41 @@
     _directCurrent = state;
     host.style.display = "block";
 
-    const fail = (reason) => {
+    const fresh = !_directBox;
+    const fail = (reason, engineFault = true) => {
       if (_directCurrent !== state) return;
       console.warn(`[YTCPP-direct] ${videoId}: ${reason}, falling back to iframe`);
-      if (!_directEverPlayed) _directDisabled = true;
+      if (engineFault && !_directEverPlayed) _directDisabled = true;
       _closeDirect();
       hooks.onFail();
     };
+    let reloaded = false;
+    const checkStatus = () => {
+      if (_directCurrent !== state || state.played) return;
+      const status = _directStatus(videoId, fresh);
+      if (status === "LIVE_STREAM_OFFLINE") {
+        clearTimeout(state.timer);
+        hooks.onPlaying();
+      } else if (status && status !== "OK") {
+        fail(`playability ${status}`, false);
+      } else {
+        if (!reloaded && status === "OK" && _directHasAds(videoId)) {
+          reloaded = true;
+          console.warn(`[YTCPP-direct] ${videoId}: ads still scheduled (${fresh ? "player created" : "video switch"}), reloading once`);
+          _directLoad(videoId);
+        }
+        setTimeout(checkStatus, 250);
+      }
+    };
     state.timer = setTimeout(() => fail("no playback before timeout"), DIRECT_TIMEOUT_MS);
+    setTimeout(checkStatus, 250);
     _prefetchSponsor(videoId);
 
     try {
       if (!_directBox) {
         _directBox = _createDirectBox();
         host.appendChild(_directBox);
-        const config = { args: { video_id: videoId } };
+        const config = { args: { video_id: videoId, player_params: DIRECT_PLAYER_PARAMS } };
         const pageConfig = typeof cloneInto === "function" ? cloneInto(config, unsafeWindow) : config;
         if (typeof factory.app.createAlternate === "function") {
           factory.app.createAlternate(_directBox, pageConfig, factory.ctx);
@@ -2902,9 +2990,7 @@
       } else {
         const load = (retries) => {
           if (_directCurrent !== state) return;
-          const player = _directPlayer();
-          if (typeof player?.loadVideoById === "function") player.loadVideoById(videoId);
-          else if (retries > 0) setTimeout(() => load(retries - 1), 100);
+          if (!_directLoad(videoId) && retries > 0) setTimeout(() => load(retries - 1), 100);
         };
         load(30);
       }
@@ -3616,6 +3702,11 @@
       });
     }
     addQuickToggle({
+      id: "endScreenBtn", key: "ytShowEndScreen", titleKey: "end_screen",
+      svg: '<svg viewBox="0 0 24 24" width="1.2em" height="1.2em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h7.5v6.5H3zM13.500 4H21v6.5h-7.500zM3 13.500h7.5V20H3zM13.500 13.500H21V20h-7.500z"/></svg>',
+      apply: (on) => _applyEndScreen(overlay, on),
+    });
+    addQuickToggle({
       id: "layoutBtn", key: "ytPopupOptionsExpanded", icon: "☰", titleKey: "options_expand",
       apply: (on) => {
         optionsExpanded = on;
@@ -3850,6 +3941,7 @@
     p.appendChild(_mkRangeRow(txt("icon_size"),    "ytPopupSymbolSize",    10,  50));
     p.appendChild(_mkRangeRow(txt("icon_opacity"), "ytPopupSymbolOpacity", 0.1, 1));
     p.appendChild(_mkCheckRow(txt("btns_hover_only"), "ytPopupButtonsHoverOnly"));
+    p.appendChild(_mkCheckRow(txt("end_screen"), "ytShowEndScreen"));
     p.appendChild(_mkCheckRow(txt("direct_player"), "ytDirectPlayer"));
     const _cpDirectHint = document.createElement("div");
     _cpDirectHint.style.cssText = "font-size:10px;color:#555;margin:-4px 0 8px;";
@@ -3954,9 +4046,11 @@
       }
     };
 
-    p.querySelector("#ytPopupButtonsHoverOnly")?.addEventListener("change", (e) => {
-      GM_setValue("ytPopupButtonsHoverOnly", e.target.checked);
-      document.getElementById("yt-preview-popup")?._syncQuickToggles?.();
+    ["ytPopupButtonsHoverOnly", "ytShowEndScreen"].forEach((key) => {
+      p.querySelector(`#${key}`)?.addEventListener("change", (e) => {
+        GM_setValue(key, e.target.checked);
+        document.getElementById("yt-preview-popup")?._syncQuickToggles?.();
+      });
     });
 
     p.querySelectorAll("input[type=range]").forEach(i => {
@@ -3973,6 +4067,7 @@
         if (!el) return;
         if (el.type === "checkbox") {
           el.checked = def;
+          el.dispatchEvent(new Event("change", { bubbles: true }));
         } else if (el.type === "range") {
           el.value = def;
           applyRealTime(k, def);
