@@ -9,7 +9,7 @@
 // @name:fr      YouTube Aperçu des Miniatures — Lecteur Popup Épuré
 // @namespace    https://greasyfork.org/en/users/1575945-star-tanuki07
 // @homepageURL  https://github.com/Startanuki07
-// @version      2.0.0.0
+// @version      2.1.0.0
 // @license      MIT
 // @author       Star_tanuki07
 // @icon         https://www.youtube.com/s/desktop/3748dff5/img/favicon_48.png
@@ -552,7 +552,10 @@
     ytShowPlayBtn: true,
     ytShowCommentBtn: true,
     ytOverlayOpacity: 0.85,
-    ytPopupButtonOffset: 56,
+    ytPopupButtonsHoverOnly: false,
+    ytPopupOptionsExpanded: false,
+    ytPopupBarInside: false,
+    ytPopupTileOrder: "qualityBtn,speedBtn,resizeBtn",
     ytPopupSymbolSize: 24,
     ytPopupSymbolOpacity: 0.8,
     ytPlayerSizeIndex: 1,
@@ -759,7 +762,10 @@
       fr: "Paramètres du lecteur (En direct)",
     },
     bg_density: { en: "BG Density", "zh-TW": "黑幕濃度", "zh-CN": "黑幕浓度", ja: "背景濃度", ko: "배경 밀도", es: "Densidad de fondo", "pt-BR": "Densidade de fundo", fr: "Densité d'arrière-plan" },
-    v_pos: { en: "V-Pos", "zh-TW": "垂直位置", "zh-CN": "垂直位置", ja: "垂直位置", ko: "수직 위치", es: "Pos. vertical", "pt-BR": "Pos. vertical", fr: "Pos. verticale" },
+    options_expand: { en: "Show all options", "zh-TW": "平鋪所有選項", "zh-CN": "平铺所有选项", ja: "すべてのオプションを表示", ko: "모든 옵션 펼치기", es: "Mostrar todas las opciones", "pt-BR": "Mostrar todas as opções", fr: "Afficher toutes les options" },
+    btns_hover_only: { en: "Show player buttons only on edge hover", "zh-TW": "播放器按鈕僅在滑鼠移到邊緣時顯示", "zh-CN": "播放器按钮仅在鼠标移到边缘时显示", ja: "端にカーソルを置いた時のみボタンを表示", ko: "가장자리에 마우스를 올릴 때만 버튼 표시", es: "Botones solo al apuntar al borde", "pt-BR": "Botões só ao apontar para a borda", fr: "Boutons uniquement au survol du bord" },
+    pin_buttons: { en: "Keep buttons visible", "zh-TW": "固定顯示按鈕", "zh-CN": "固定显示按钮", ja: "ボタンを常に表示", ko: "버튼 항상 표시", es: "Mantener botones visibles", "pt-BR": "Manter botões visíveis", fr: "Toujours afficher les boutons" },
+    dock_bar: { en: "Drag or click to move the options in or out of the player", "zh-TW": "拖曳或點擊：將選項列移入／移出播放器", "zh-CN": "拖动或点击：将选项栏移入／移出播放器", ja: "ドラッグまたはクリックでプレーヤー内外へ移動", ko: "드래그 또는 클릭: 옵션을 플레이어 안/밖으로 이동", es: "Arrastra o haz clic para mover las opciones dentro o fuera del reproductor", "pt-BR": "Arraste ou clique para mover as opções para dentro ou fora do player", fr: "Glissez ou cliquez pour placer les options dans ou hors du lecteur" },
     icon_size: { en: "Icon Size", "zh-TW": "符號大小", "zh-CN": "图标大小", ja: "アイコンサイズ", ko: "아이콘 크기", es: "Tamaño de icono", "pt-BR": "Tamanho do ícone", fr: "Taille de l'icône" },
     icon_opacity: {
       en: "Icon Opacity",
@@ -1677,9 +1683,180 @@
         }
 
         @keyframes ytDropdownIn {
-            from { opacity: 0; transform: translateX(6px) scale(0.96); }
-            to   { opacity: 1; transform: translateX(0)   scale(1);    }
+            from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+            to   { opacity: 1; transform: translateY(0)    scale(1);    }
         }
+
+        #yt-p-controls {
+            position: absolute; bottom: 100%; right: 0; z-index: 30;
+            display: flex; gap: 8px; padding: 0 20px 8px 0; box-sizing: border-box; white-space: nowrap;
+            transition: opacity 0.2s;
+        }
+        #yt-p-controls .yt-p-btn {
+            box-sizing: border-box;
+            display: flex; align-items: center; justify-content: center;
+            height: max(24px, calc(var(--yt-cpp-btn) + 10px));
+            min-width: max(36px, calc(var(--yt-cpp-btn) * 1.8));
+            padding: 0 12px; border-radius: 999px;
+            font: 600 max(10px, calc(var(--yt-cpp-btn) * 0.58))/1 Roboto, Arial, sans-serif;
+            color: #fff; background: rgba(40,40,40,0.8);
+            border: 1px solid rgba(255,255,255,0.22);
+            opacity: max(0.55, var(--yt-cpp-btn-op));
+            cursor: pointer; user-select: none;
+            transition: background 0.15s, opacity 0.15s;
+        }
+        #yt-p-controls .yt-p-btn:hover { background: rgba(90,90,90,0.95); opacity: 1; }
+        #yt-preview-popup #closeBtn {
+            position: absolute; top: 0; left: min(calc(100% + 6px), calc(50% + 50vw - 44px)); z-index: 30;
+            display: flex; align-items: center; justify-content: center;
+            width: 26px; height: 26px; border-radius: 50%;
+            font: 14px/1 Arial, sans-serif; color: #fff; text-shadow: 0 0 4px #000;
+            opacity: 0.4; cursor: pointer; user-select: none;
+            transition: opacity 0.15s, background 0.15s;
+        }
+        #yt-preview-popup #closeBtn:hover { background: rgba(204,0,0,0.9); opacity: 1; }
+        @media (pointer: coarse) { #yt-preview-popup #closeBtn { width: 34px; height: 34px; opacity: 0.6; } }
+        #yt-preview-popup .yt-p-zone {
+            display: none; position: absolute; left: 0; width: 100%;
+            bottom: calc(100% - 16px); height: 60px; z-index: 29;
+        }
+        #yt-preview-popup.yt-cpp-btns-hover .yt-p-zone { display: block; }
+        #yt-preview-popup.yt-cpp-btns-hover #yt-p-controls { opacity: 0; transition-delay: 0.4s; }
+        #yt-preview-popup.yt-cpp-btns-hover #yt-p-controls:hover,
+        #yt-preview-popup.yt-cpp-btns-hover .yt-p-zone:hover ~ #yt-p-controls,
+        #yt-preview-popup.yt-cpp-btns-hover #yt-ctrl-dropdown[style*="display: block"] ~ #yt-p-controls {
+            opacity: 1; transition-delay: 0s;
+        }
+        #yt-preview-popup.yt-cpp-btns-hover #closeBtn { opacity: 0; }
+        #yt-preview-popup.yt-cpp-btns-hover .yt-p-zone:hover ~ #closeBtn,
+        #yt-preview-popup.yt-cpp-btns-hover #yt-p-controls:hover ~ #closeBtn { opacity: 0.4; }
+        #yt-preview-popup.yt-cpp-btns-hover #closeBtn:hover { opacity: 1; }
+
+        #yt-p-controls .yt-p-tiles { display: none; }
+        #yt-p-controls.yt-p-expanded {
+            left: 50%; right: auto; transform: translateX(-50%); padding-right: 0;
+            width: max(100%, min(640px, 92vw)); align-items: flex-end;
+        }
+        #yt-p-controls.yt-p-expanded .yt-p-tiles {
+            display: flex; flex: 1; flex-wrap: wrap; justify-content: flex-end; align-content: center; gap: 6px 20px; min-width: 0;
+            align-self: stretch;
+            min-height: max(24px, calc(var(--yt-cpp-btn) + 10px));
+        }
+        #yt-p-controls.yt-p-expanded #qualityBtn,
+        #yt-p-controls.yt-p-expanded #speedBtn,
+        #yt-p-controls.yt-p-expanded #resizeBtn { display: none; }
+        #yt-p-controls .yt-p-btn.yt-p-on { background: rgba(62,166,255,0.45); }
+        #yt-p-controls .yt-p-row { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+        #yt-p-controls .yt-p-row::before {
+            content: ""; position: absolute; left: -10px; top: 3px; bottom: 3px;
+            width: 1px; background: rgba(255,255,255,0.28);
+        }
+        #yt-p-controls .yt-p-row.yt-p-line-start::before { display: none; }
+        #yt-p-controls .yt-p-row-label {
+            display: flex; align-items: center; gap: 5px; margin-right: 4px;
+            font: 700 12px Roboto, Arial, sans-serif; color: #9ccfff; text-shadow: 0 1px 3px #000;
+            cursor: grab; user-select: none; touch-action: none;
+        }
+        #yt-p-controls .yt-p-row-label::before { content: "⠿"; color: rgba(255,255,255,0.45); }
+        #yt-p-controls .yt-p-row-label:hover::before { color: #fff; }
+        #yt-p-controls .yt-p-row.yt-p-drag-src { opacity: 0.45; }
+        #yt-p-controls .yt-p-row.yt-p-drag-over { outline: 1px dashed #3ea6ff; outline-offset: 3px; border-radius: 999px; }
+        #yt-p-controls .yt-p-tools {
+            display: flex; align-items: stretch; overflow: hidden; border-radius: 999px;
+            background: rgba(40,40,40,0.8); border: 1px solid rgba(255,255,255,0.22);
+            opacity: max(0.55, var(--yt-cpp-btn-op)); transition: opacity 0.15s;
+        }
+        #yt-p-controls .yt-p-tools:hover { opacity: 1; }
+        #yt-p-controls .yt-p-toggles { display: flex; }
+        #yt-p-controls .yt-p-tools .yt-p-btn {
+            height: max(22px, calc(var(--yt-cpp-btn) + 8px)); border: 0; border-radius: 0; background: transparent; opacity: 1;
+        }
+        #yt-p-controls .yt-p-tools .yt-p-btn:hover { background: rgba(90,90,90,0.95); }
+        #yt-p-controls .yt-p-tools .yt-p-btn.yt-p-on { background: rgba(62,166,255,0.45); }
+        #yt-p-controls .yt-p-toggles > .yt-p-btn + .yt-p-btn { border-left: 1px solid rgba(255,255,255,0.22); }
+        #yt-p-controls .yt-p-tools.yt-p-stack { align-self: stretch; border-radius: 12px; }
+        #yt-p-controls .yt-p-stack .yt-p-toggles { flex-direction: column; }
+        #yt-p-controls .yt-p-stack .yt-p-toggles > .yt-p-btn {
+            flex: 1; height: auto; min-height: 24px;
+            font-size: min(16px, max(10px, calc(var(--yt-cpp-btn) * 0.58)));
+        }
+        #yt-p-controls .yt-p-stack .yt-p-toggles > .yt-p-btn + .yt-p-btn {
+            border-left: 0; border-top: 1px solid rgba(255,255,255,0.22);
+        }
+        #yt-p-controls #dockBtn {
+            display: none; width: 20px; min-width: 0; height: auto; padding: 0;
+            color: rgba(255,255,255,0.75); cursor: grab; touch-action: none;
+        }
+        #yt-p-controls .yt-p-tools #dockBtn { border-left: 1px solid rgba(255,255,255,0.22); }
+        #yt-p-controls #dockBtn::before {
+            content: ""; width: 10px; align-self: stretch; margin: 6px 0;
+            background: radial-gradient(circle, currentColor 1.4px, transparent 1.9px) 0 0 / 5px 6px round;
+        }
+        #yt-p-controls.yt-p-expanded #dockBtn { display: flex; }
+        #yt-p-controls #pinBtn { color: #ff6b81; }
+        #yt-p-controls #pinBtn svg { transform: rotate(45deg); }
+        @keyframes ytNewBadgeRing {
+            0%        { box-shadow: 0 0 0 0 rgba(255,59,59,0.85); }
+            70%, 100% { box-shadow: 0 0 0 7px rgba(255,59,59,0); }
+        }
+        #yt-p-controls > .yt-new-badge {
+            position: absolute; top: -4px; right: 2px; z-index: 1; margin: 0;
+            padding: 0 4px; letter-spacing: 0; border: 1px solid #fff; border-radius: 999px;
+            background: #e60000; font: 700 10px/12px Roboto, Arial, sans-serif;
+            animation: ytNewBadgeRing 1.6s ease-out infinite;
+            pointer-events: auto; cursor: pointer;
+        }
+        #yt-preview-popup .yt-p-side #yt-p-controls > .yt-new-badge { top: -8px; right: -8px; }
+        @media (pointer: coarse) { #yt-preview-popup .yt-p-side #yt-p-controls:has(> .yt-new-badge) { top: 44px; } }
+        #yt-p-controls .yt-p-chip {
+            height: clamp(22px, calc(var(--yt-cpp-btn) + 2px), 30px); min-width: 0; padding: 0 9px;
+            font-size: clamp(10px, calc(var(--yt-cpp-btn) * 0.48), 14px);
+        }
+        #yt-p-controls .yt-p-chip.yt-p-active { background: #3ea6ff; border-color: transparent; color: #000; opacity: 1; }
+        #yt-preview-popup .yt-p-side #closeBtn { left: calc(100% + 8px); }
+        #yt-preview-popup .yt-p-side #yt-p-controls {
+            top: 36px; bottom: auto; left: 100%; right: auto; transform: none; width: auto;
+            flex-direction: column-reverse; align-items: stretch; padding: 0 0 0 8px;
+        }
+        #yt-preview-popup .yt-p-side .yt-p-tools { flex-direction: column; border-radius: 12px; }
+        #yt-preview-popup .yt-p-side .yt-p-toggles { flex-direction: column-reverse; }
+        #yt-preview-popup .yt-p-side .yt-p-toggles > .yt-p-btn + .yt-p-btn {
+            border-left: 0; border-bottom: 1px solid rgba(255,255,255,0.22);
+        }
+        #yt-preview-popup .yt-p-side #yt-p-controls #dockBtn {
+            position: absolute; top: 0; left: 244px; width: 22px; height: var(--yt-cpp-side-h);
+            border: 1px solid rgba(255,255,255,0.22); border-radius: 8px; background: rgba(40,40,40,0.8);
+        }
+        #yt-preview-popup .yt-p-side #yt-p-controls #dockBtn:hover { background: rgba(90,90,90,0.95); }
+        #yt-preview-popup .yt-p-side .yt-p-tiles {
+            position: absolute; top: 100%; left: 0;
+            flex-direction: column; flex-wrap: nowrap;
+            box-sizing: border-box; width: 240px; padding: 12px 0 0 8px; gap: 10px; overflow-y: auto;
+        }
+        #yt-preview-popup .yt-p-side .yt-p-row-label { flex-basis: 100%; }
+        #yt-preview-popup .yt-p-side .yt-p-zone { top: 0; bottom: auto; left: calc(100% - 16px); width: 60px; height: 100%; }
+        #yt-preview-popup .yt-p-side .yt-p-row { justify-content: flex-start; }
+        #yt-preview-popup .yt-p-side .yt-p-row + .yt-p-row { border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px; }
+        #yt-preview-popup .yt-p-inside #yt-p-controls {
+            top: 0; bottom: auto; left: 0; right: auto; transform: none;
+            box-sizing: border-box; width: 100%; align-items: flex-start; padding: 8px 8px 18px;
+            border-radius: 12px 12px 0 0;
+            background: linear-gradient(rgba(0,0,0,0.78), rgba(0,0,0,0.5) 65%, transparent);
+        }
+        #yt-preview-popup .yt-p-inside.yt-p-narrow #yt-p-controls { flex-wrap: wrap; justify-content: flex-end; }
+        #yt-preview-popup .yt-p-inside.yt-p-narrow .yt-p-tiles { order: 1; flex-basis: 100%; }
+        #yt-preview-popup .yt-p-inside .yt-p-zone { display: none; }
+        #yt-preview-popup .yt-p-dragging { cursor: grabbing; }
+        #yt-preview-popup .yt-p-dragging iframe,
+        #yt-preview-popup .yt-p-dragging #yt-cpp-direct { pointer-events: none; }
+        #yt-preview-popup.yt-cpp-btns-hover .yt-p-dragging #yt-p-controls { opacity: 1; }
+        #yt-preview-popup .yt-p-drop {
+            display: none; position: absolute; left: 0; width: 100%; height: 64px; box-sizing: border-box;
+            border: 2px dashed #3ea6ff; border-radius: 12px; pointer-events: none; z-index: 31;
+        }
+        #yt-preview-popup .yt-p-drop[data-to="inside"] { display: block; top: 0; }
+        #yt-preview-popup .yt-p-drop[data-to="above"] { display: block; bottom: calc(100% + 4px); }
+        #yt-preview-popup .yt-p-drop[data-to="side"] { display: block; top: 0; left: calc(100% + 8px); width: 64px; height: 100%; }
         #yt-ctrl-dropdown {
             background: rgba(18, 18, 18, 0.96);
             border: 1px solid rgba(255,255,255,0.12);
@@ -2505,6 +2682,85 @@
     const size = calculatePlayerSize(shorts);
     container.style.width  = size.width;
     container.style.height = size.height;
+    _fitForToolbar(container);
+    _markLineStarts(container);
+  }
+
+  function _stackTools(container) {
+    const bar = container.querySelector("#yt-p-controls");
+    const tools = bar?.querySelector(".yt-p-tools");
+    if (!tools) return;
+    tools.classList.remove("yt-p-stack");
+    const cls = container.classList;
+    if (!bar.classList.contains("yt-p-expanded") || cls.contains("yt-p-side") ||
+      (cls.contains("yt-p-inside") && cls.contains("yt-p-narrow"))) return;
+    const button = tools.querySelector("#layoutBtn");
+    if (!button) return;
+    tools.classList.toggle("yt-p-stack", bar.querySelector(".yt-p-tiles").offsetHeight > button.offsetHeight + 4);
+  }
+
+  function _markLineStarts(container) {
+    let top = null;
+    container.querySelectorAll("#yt-p-controls .yt-p-row").forEach(row => {
+      row.classList.toggle("yt-p-line-start", row.offsetTop !== top);
+      top = row.offsetTop;
+    });
+  }
+
+  function _fitForToolbar(container) {
+    const bar = container.querySelector("#yt-p-controls");
+    container.style.top = "0px";
+    container.style.left = "0px";
+    if (!bar) return;
+    const tiles = bar.querySelector(".yt-p-tiles");
+    const scroll = tiles.scrollTop;
+    tiles.style.maxHeight = "";
+    container.classList.remove("yt-p-side");
+    if (container.classList.contains("yt-p-inside")) {
+      container.classList.toggle("yt-p-narrow", container.offsetWidth < 640);
+      _stackTools(container);
+      return;
+    }
+    const width = container.offsetWidth;
+    const fullHeight = container.offsetHeight;
+    if (fullHeight > width) {
+      _stackTools(container);
+      const topHeight = Math.min(fullHeight, window.innerHeight - bar.offsetHeight - 4);
+      container.classList.add("yt-p-side");
+      _stackTools(container);
+      const viewWidth = container.parentElement.clientWidth;
+      const panelWidth = tiles.offsetWidth && tiles.offsetWidth + 26;
+      const sideWidth = Math.max(bar.offsetWidth, panelWidth) + 8;
+      const height = Math.min(fullHeight, Math.floor((viewWidth - sideWidth) * fullHeight / width));
+      if (height >= topHeight) {
+        if (height < fullHeight) {
+          container.style.width  = `${Math.round(width * height / fullHeight)}px`;
+          container.style.height = `${height}px`;
+        }
+        const shift = Math.ceil(sideWidth - (viewWidth - container.offsetWidth) / 2);
+        if (shift > 0) container.style.left = `-${shift}px`;
+        const boxTop = (window.innerHeight - container.offsetHeight) / 2;
+        const barBottom = bar.offsetTop + bar.offsetHeight;
+        const up = Math.max(0, Math.min(boxTop, Math.ceil(boxTop + barBottom + 4 - window.innerHeight)));
+        container.style.top = `-${up}px`;
+        tiles.style.maxHeight = `${Math.floor(window.innerHeight - boxTop + up - barBottom - 8)}px`;
+        bar.style.setProperty("--yt-cpp-side-h", `${tiles.offsetTop + tiles.offsetHeight}px`);
+        tiles.scrollTop = scroll;
+        return;
+      }
+      container.classList.remove("yt-p-side");
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      _stackTools(container);
+      const maxHeight = Math.max(120, window.innerHeight - bar.offsetHeight - 4);
+      const height = container.offsetHeight;
+      if (height <= maxHeight) break;
+      container.style.width  = `${Math.round(container.offsetWidth * maxHeight / height)}px`;
+      container.style.height = `${maxHeight}px`;
+    }
+    _stackTools(container);
+    const reserve = bar.offsetHeight + 4;
+    container.style.top = `${Math.max(0, Math.ceil(reserve - (window.innerHeight - container.offsetHeight) / 2))}px`;
   }
 
   let _resizeDebounceTimer = null;
@@ -2790,6 +3046,8 @@
 
     overlay._isShorts = shorts;
     if (container) applySize(container, shorts);
+    overlay._resetOptions?.(videoId);
+    overlay._syncQuickToggles?.();
 
     if (iframe) {
       if (_directAllowed()) {
@@ -2932,6 +3190,7 @@
 
     const preCalculatedSize = calculatePlayerSize(shorts);
     const container = document.createElement("div");
+    container.className = "yt-cpp-box";
     container.style.cssText = `
             position:relative;
             width:${preCalculatedSize.width};
@@ -2973,37 +3232,41 @@
 
     const controls = document.createElement("div");
     controls.id = "yt-p-controls";
-    const btnStyle = `
-            font-size:${getCfg("ytPopupSymbolSize")}px;
-            cursor:pointer;
-            opacity:${getCfg("ytPopupSymbolOpacity")};
-            color:#fff;
-            text-shadow:0 1px 4px #000;
-            font-weight:bold;
-            text-align:center;
-            min-width:40px;
-        `;
-
-    const topPos = Math.max(10, getCfg("ytPopupButtonOffset") - 30);
-    controls.style.cssText = `
-            position:absolute; top:${topPos}px; right:15px;
-            display:flex; flex-direction:column; gap:15px; z-index:30;
-            opacity:0; transition:opacity .3s;
-            pointer-events:auto;
-        `;
+    controls.style.setProperty("--yt-cpp-btn", `${getCfg("ytPopupSymbolSize")}px`);
+    controls.style.setProperty("--yt-cpp-btn-op", getCfg("ytPopupSymbolOpacity"));
 
     const _mkBtn = (id, titleKey, text, extraTitle = "") => {
       const el = document.createElement("div");
       el.id = id;
       el.title = txt(titleKey) + extraTitle;
       el.textContent = text;
-      el.style.cssText = btnStyle;
+      el.className = "yt-p-btn";
       return el;
     };
-    controls.appendChild(_mkBtn("closeBtn",  "close",  "✖"));
-    controls.appendChild(_mkBtn("resizeBtn", "resize", "⛶", `: ${SIZE_OPTIONS[currentSizeIndex].name}`));
-    controls.appendChild(_mkBtn("speedBtn",  "speed",  "1x"));
+    const tiles = document.createElement("div");
+    tiles.className = "yt-p-tiles";
+    const tileRows = {};
+    const GROUP_IDS = ["qualityBtn", "speedBtn", "resizeBtn"];
+    const savedOrder = String(getCfg("ytPopupTileOrder")).split(",").filter(id => GROUP_IDS.includes(id));
+    new Set([...savedOrder, ...GROUP_IDS]).forEach(id => {
+      tileRows[id] = document.createElement("div");
+      tileRows[id].className = "yt-p-row";
+      tileRows[id].dataset.group = id;
+      tiles.appendChild(tileRows[id]);
+    });
+    let optionsExpanded = false;
+    const dockBtn = _mkBtn("dockBtn", "dock_bar", "");
+    const tools = document.createElement("div");
+    tools.className = "yt-p-tools";
+    const toggles = document.createElement("div");
+    toggles.className = "yt-p-toggles";
+    tools.append(toggles, dockBtn);
+    controls.appendChild(tiles);
     controls.appendChild(_mkBtn("qualityBtn","quality","HD"));
+    controls.appendChild(_mkBtn("speedBtn",  "speed",  "1x"));
+    controls.appendChild(_mkBtn("resizeBtn", "resize", "⛶", `: ${SIZE_OPTIONS[currentSizeIndex].name}`));
+    controls.appendChild(tools);
+    const closeBtn = _mkBtn("closeBtn", "close", "✖");
 
     const dropdown = document.createElement("div");
     dropdown.id = "yt-ctrl-dropdown";
@@ -3019,7 +3282,31 @@
 
     let _ddCloseHandler = null;
 
+    const renderRow = (rowId, label, items, onSelect) => {
+      const row = tileRows[rowId];
+      const lbl = document.createElement("span");
+      lbl.className = "yt-p-row-label";
+      lbl.textContent = label;
+      row.replaceChildren(lbl);
+      (items.length ? items : [{ text: "…", value: null }]).forEach(({ text, value, active }) => {
+        const chip = document.createElement("div");
+        chip.className = "yt-p-btn yt-p-chip" + (active ? " yt-p-active" : "");
+        chip.textContent = text;
+        chip.onclick = (ev) => {
+          ev.stopPropagation();
+          if (value === null) return;
+          onSelect(value);
+          refreshTiles();
+        };
+        row.appendChild(chip);
+      });
+    };
+
     const showDropdown = (anchorBtn, label, items, onSelect) => {
+      if (optionsExpanded) {
+        renderRow(anchorBtn.id, label, items, onSelect);
+        return;
+      }
       if (dropdown.style.display !== "none" && dropdown._anchor === anchorBtn) {
         dropdown.style.display = "none";
         dropdown._anchor = null;
@@ -3051,11 +3338,16 @@
       const btnRect = anchorBtn.getBoundingClientRect();
       const ddW = dropdown.offsetWidth  || 130;
       const ddH = dropdown.offsetHeight || 40;
-      const gap = 8;
-      let left = btnRect.left - ddW - gap;
-      let top  = btnRect.top + btnRect.height / 2 - ddH / 2;
+      const gap = 6;
+      let left = btnRect.right - ddW;
+      let top  = btnRect.bottom + gap;
+      if (container.classList.contains("yt-p-side")) {
+        const fitsRight = btnRect.right + gap + ddW <= window.innerWidth - 8;
+        left = fitsRight ? btnRect.right + gap : btnRect.left - gap - ddW;
+        top  = btnRect.top;
+      }
       top  = Math.max(8, Math.min(top, window.innerHeight - ddH - 8));
-      left = Math.max(8, left);
+      left = Math.max(8, Math.min(left, window.innerWidth - ddW - 8));
       dropdown.style.left = left + "px";
       dropdown.style.top  = top  + "px";
 
@@ -3108,6 +3400,7 @@
           const cur = jsonData.current;
           qualityBtn.textContent = qMap[cur] || "HD";
           qualityBtn.dataset.current = cur;
+          refreshTiles();
         }
       } catch (_) {}
     };
@@ -3123,7 +3416,19 @@
         availableLevels = q.levels;
         qualityBtn.dataset.current = q.current;
         qualityBtn.textContent = qMap[q.current] || "HD";
+        refreshTiles();
       }, 1000);
+    };
+
+    let _qualityVideoId = null;
+    overlay._resetOptions = (id) => {
+      if (id !== _qualityVideoId) {
+        _qualityVideoId = id;
+        availableLevels = [];
+        delete qualityBtn.dataset.current;
+        qualityBtn.textContent = "HD";
+      }
+      refreshTiles();
     };
 
     qualityBtn.onclick = (e) => {
@@ -3189,18 +3494,143 @@
       );
     };
 
-    controls.style.opacity = "0";
-    container.addEventListener("mouseenter", () => { controls.style.opacity = "1"; });
-    container.addEventListener("mouseleave", () => { controls.style.opacity = "0"; });
-    controls.addEventListener("mouseenter",  () => { controls.style.opacity = "1"; });
+    const refreshTiles = () => {
+      if (!optionsExpanded) return;
+      if (availableLevels.length) qualityBtn.click();
+      else renderRow("qualityBtn", txt("quality"), [], null);
+      speedBtn.click();
+      controls.querySelector("#resizeBtn").click();
+      applySize(container, overlay._isShorts ?? false);
+    };
 
-    const closeBtn = controls.querySelector("#closeBtn");
-    if (closeBtn) {
-      closeBtn.addEventListener("click", (e) => {
+    const trackDrag = (e, host, onMove, onEnd) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const x0 = e.clientX, y0 = e.clientY;
+      let moved = false;
+      const move = (ev) => {
+        const dx = ev.clientX - x0, dy = ev.clientY - y0;
+        if (!moved && Math.hypot(dx, dy) < 5) return;
+        moved = true;
+        container.classList.add("yt-p-dragging");
+        onMove(ev, dx, dy);
+      };
+      const end = (ev) => {
+        host.removeEventListener("pointermove", move);
+        host.removeEventListener("pointerup", end);
+        host.removeEventListener("pointercancel", end);
+        container.classList.remove("yt-p-dragging");
+        onEnd(moved, ev.type === "pointercancel");
+      };
+      host.setPointerCapture(e.pointerId);
+      host.addEventListener("pointermove", move);
+      host.addEventListener("pointerup", end);
+      host.addEventListener("pointercancel", end);
+    };
+
+    const swapGroups = (a, b) => {
+      const order = [...tiles.children];
+      const i = order.indexOf(a), j = order.indexOf(b);
+      [order[i], order[j]] = [b, a];
+      tiles.append(...order);
+      GM_setValue("ytPopupTileOrder", order.map(row => row.dataset.group).join(","));
+      applySize(container, overlay._isShorts ?? false);
+    };
+
+    tiles.addEventListener("pointerdown", (e) => {
+      const src = e.target.closest(".yt-p-row-label")?.parentElement;
+      if (!src) return;
+      let target = null;
+      const mark = (row) => {
+        target?.classList.remove("yt-p-drag-over");
+        target = row;
+        target?.classList.add("yt-p-drag-over");
+      };
+      trackDrag(e, tiles, (ev) => {
+        src.classList.add("yt-p-drag-src");
+        const row = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".yt-p-row");
+        mark(row && row !== src && row.parentElement === tiles ? row : null);
+      }, (moved, cancelled) => {
+        const dest = target;
+        mark(null);
+        src.classList.remove("yt-p-drag-src");
+        if (dest && !cancelled) swapGroups(src, dest);
+      });
+    });
+
+    const dropHint = document.createElement("div");
+    dropHint.className = "yt-p-drop";
+
+    const applyDock = () => {
+      container.classList.toggle("yt-p-inside", optionsExpanded && !!getCfg("ytPopupBarInside"));
+      applySize(container, overlay._isShorts ?? false);
+    };
+
+    dockBtn.onclick = (e) => e.stopPropagation();
+    dockBtn.addEventListener("pointerdown", (e) => {
+      const wasInside = container.classList.contains("yt-p-inside");
+      const grip = dockBtn.getBoundingClientRect();
+      let inside = wasInside;
+      trackDrag(e, dockBtn, (ev, dx, dy) => {
+        const box = container.getBoundingClientRect();
+        const maxX = container.classList.contains("yt-p-side") ? box.right : Math.max(box.right, grip.right);
+        const inBox = ev.clientX > box.left && ev.clientX < maxX && ev.clientY > box.top && ev.clientY < box.bottom;
+        inside = inBox && !(wasInside && dy < -16);
+        controls.style.translate = `${dx}px ${dy}px`;
+        dropHint.dataset.to = inside ? "inside" : box.height > box.width ? "side" : "above";
+      }, (moved, cancelled) => {
+        controls.style.translate = "";
+        delete dropHint.dataset.to;
+        if (cancelled) return;
+        GM_setValue("ytPopupBarInside", moved ? inside : !wasInside);
+        applyDock();
+      });
+    });
+
+    const quickToggles = [];
+    overlay._syncQuickToggles = () => quickToggles.forEach(sync => sync());
+    const addQuickToggle = ({ id, key, icon = "", svg, titleKey, pressedWhen = true, apply }) => {
+      const btn = _mkBtn(id, titleKey, icon);
+      if (svg) setHTML(btn, svg);
+      toggles.appendChild(btn);
+      btn.onclick = (e) => {
         e.stopPropagation();
-        hidePlayer(overlay);
+        const value = !getCfg(key);
+        GM_setValue(key, value);
+        const box = document.getElementById(key);
+        if (box) box.checked = value;
+        overlay._syncQuickToggles();
+      };
+      quickToggles.push(() => {
+        const value = !!getCfg(key);
+        btn.classList.toggle("yt-p-on", value === pressedWhen);
+        apply(value);
+      });
+    };
+
+    if (!IS_TOUCH) {
+      addQuickToggle({
+        id: "pinBtn", key: "ytPopupButtonsHoverOnly", titleKey: "pin_buttons", pressedWhen: false,
+        svg: '<svg viewBox="0 0 24 24" width="1.35em" height="1.35em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8M9 4l.6 6L7 13v2h10v-2l-2.6-3L15 4M12 15v6"/></svg>',
+        apply: (hoverOnly) => overlay.classList.toggle("yt-cpp-btns-hover", hoverOnly),
       });
     }
+    addQuickToggle({
+      id: "layoutBtn", key: "ytPopupOptionsExpanded", icon: "☰", titleKey: "options_expand",
+      apply: (on) => {
+        optionsExpanded = on;
+        controls.classList.toggle("yt-p-expanded", on);
+        dropdown.style.display = "none";
+        dropdown._anchor = null;
+        applyDock();
+        if (on) refreshTiles();
+      },
+    });
+
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      hidePlayer(overlay);
+    });
 
     container.addEventListener("mouseenter", () => { ytUserInteracting = true;  });
     container.addEventListener("mouseleave", () => { ytUserInteracting = false; });
@@ -3211,7 +3641,22 @@
     directHost.style.display = "none";
     playerDiv.appendChild(directHost);
     container.appendChild(playerDiv);
+    const zone = document.createElement("div");
+    zone.className = "yt-p-zone";
+    zone.onclick = (e) => {
+      e.stopPropagation();
+      const box = container.getBoundingClientRect();
+      if (e.clientY < box.top || e.clientX > box.right) hidePlayer(overlay);
+    };
+    container.appendChild(zone);
     container.appendChild(controls);
+    container.append(closeBtn, dropHint);
+    if (getCfg("ytPopupOptionsExpanded")) _markFeatureSeen("feat_tile_options");
+    _applyNewBadges(container);
+    controls.querySelector(":scope > .yt-new-badge")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      controls.querySelector("#layoutBtn").click();
+    });
     overlay.appendChild(container);
     document.body.appendChild(overlay);
 
@@ -3222,6 +3667,7 @@
   const NEW_FEATURES = [
     { id: "feat_transition_style", elementId: "ytTransitionStyle" },
     { id: "feat_sponsorblock_marker_color", elementId: "ytSponsorBlockMarkerColor", badgeHostId: "yt-cp-sb-section" },
+    { id: "feat_tile_options", elementId: "layoutBtn", badgeHostId: "yt-p-controls" },
   ];
 
   const _getSeenFeatures = () => {
@@ -3234,6 +3680,15 @@
     seen.add(id);
     GM_setValue("ytSeenFeatures", JSON.stringify([...seen]));
   };
+
+  const _ANNOUNCE_FEATURES = ["feat_tile_options"];
+  const _ensureBadgeSeeded = () => {
+    try {
+      if (GM_getValue("ytSeenFeatures", null) !== null) return;
+      NEW_FEATURES.forEach(({ id }) => { if (!_ANNOUNCE_FEATURES.includes(id)) _markFeatureSeen(id); });
+    } catch (_) {}
+  };
+  _ensureBadgeSeeded();
 
   function _applyNewBadges(panel) {
     const seen = _getSeenFeatures();
@@ -3392,9 +3847,9 @@
     _cpPlayerHint.textContent = txt("player_side_hint");
     p.appendChild(_cpPlayerHint);
     p.appendChild(_mkRangeRow(txt("bg_density"),   "ytOverlayOpacity",     0.1, 1));
-    p.appendChild(_mkRangeRow(txt("v_pos"),        "ytPopupButtonOffset",  0,   200));
     p.appendChild(_mkRangeRow(txt("icon_size"),    "ytPopupSymbolSize",    10,  50));
     p.appendChild(_mkRangeRow(txt("icon_opacity"), "ytPopupSymbolOpacity", 0.1, 1));
+    p.appendChild(_mkCheckRow(txt("btns_hover_only"), "ytPopupButtonsHoverOnly"));
     p.appendChild(_mkCheckRow(txt("direct_player"), "ytDirectPlayer"));
     const _cpDirectHint = document.createElement("div");
     _cpDirectHint.style.cssText = "font-size:10px;color:#555;margin:-4px 0 8px;";
@@ -3485,9 +3940,11 @@
         if (k === "ytOverlayOpacity") popup.style.background = `rgba(0,0,0,${v})`;
         const ctrl = popup.querySelector("#yt-p-controls");
         if (ctrl) {
-          if (k === "ytPopupButtonOffset") ctrl.style.top = Math.max(10, v - 30) + "px";
-          if (k === "ytPopupSymbolSize")   ctrl.querySelectorAll("div").forEach(d => d.style.fontSize   = v + "px");
-          if (k === "ytPopupSymbolOpacity") ctrl.querySelectorAll("div").forEach(d => d.style.opacity = v);
+          if (k === "ytPopupSymbolSize") {
+            ctrl.style.setProperty("--yt-cpp-btn", v + "px");
+            applySize(ctrl.parentElement, popup._isShorts);
+          }
+          if (k === "ytPopupSymbolOpacity") ctrl.style.setProperty("--yt-cpp-btn-op", v);
         }
       }
 
@@ -3496,6 +3953,11 @@
         if (k === "ytOverlayOpacity") mini.style.background = `rgba(0,0,0,${v})`;
       }
     };
+
+    p.querySelector("#ytPopupButtonsHoverOnly")?.addEventListener("change", (e) => {
+      GM_setValue("ytPopupButtonsHoverOnly", e.target.checked);
+      document.getElementById("yt-preview-popup")?._syncQuickToggles?.();
+    });
 
     p.querySelectorAll("input[type=range]").forEach(i => {
       i.addEventListener("input", () => applyRealTime(i.id, i.value));
@@ -4101,7 +4563,13 @@
               cb([], { message: txt("c_err_parse") });
             }
           },
-          onerror: () => cb([], { message: txt("c_err_net") }),
+          onerror: (res) => {
+            const reason = String(res?.error || res?.statusText || "no detail")
+              .split(API_KEY).join("***")
+              .split(encodeURIComponent(API_KEY)).join("***");
+            console.warn("[YTP] comment request failed:", res?.status, reason);
+            cb([], { message: `${txt("c_err_net")} (status ${res?.status ?? "?"}: ${reason})` });
+          },
         });
       };
       fetchPage();
