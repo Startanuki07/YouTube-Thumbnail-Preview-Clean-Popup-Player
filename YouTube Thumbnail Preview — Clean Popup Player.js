@@ -9,7 +9,7 @@
 // @name:fr      YouTube Aperçu des Miniatures — Lecteur Popup Épuré
 // @namespace    https://greasyfork.org/en/users/1575945-star-tanuki07
 // @homepageURL  https://github.com/Startanuki07
-// @version      2.1.2.0
+// @version      2.1.2.3
 // @license      MIT
 // @author       Star_tanuki07
 // @icon         https://www.youtube.com/s/desktop/3748dff5/img/favicon_48.png
@@ -202,7 +202,7 @@
     const noticeSeen = () => { try { return !!GM_getValue(NOTICE_SEEN_KEY, false); } catch (_) { return true; } };
     const toast = (text, ms = 2400, opts) => {
       try {
-        const host = env.toastHost();
+        const host = document.fullscreenElement || env.toastHost();
         if (!host) return;
         const persistent = !!(opts && opts.persistent) && !noticeSeen();
         if (!toastEl || !toastEl.isConnected) {
@@ -219,8 +219,8 @@
             overflow: hidden; text-overflow: ellipsis;
             display: flex; align-items: center; gap: 8px;
           `;
-          host.appendChild(toastEl);
         }
+        if (toastEl.parentNode !== host) host.appendChild(toastEl);
         toastEl.textContent = "";
         toastEl.style.pointerEvents = persistent ? "auto" : "none";
         toastEl.style.whiteSpace = persistent ? "normal" : "nowrap";
@@ -261,6 +261,7 @@
     };
 
     const notice = (text, fallbackMs) => {
+      if (document.fullscreenElement) { toast(text, fallbackMs); return; }
       try { env.notifyPage(text); } catch (_) { toast(text, fallbackMs); }
     };
 
@@ -305,7 +306,10 @@
           lastSkipAt = performance.now();
           video.currentTime = Math.min(seg.end, maxTime);
           if (notify) {
-            try { env.skipped(fill(strings.skipped, { tag: isTest ? "[TEST] " : "", a: fmt(seg.start), b: fmt(seg.end) })); } catch (_) {}
+            try {
+              const text = fill(strings.skipped, { tag: isTest ? "[TEST] " : "", a: fmt(seg.start), b: fmt(seg.end) });
+              if (document.fullscreenElement) toast(text); else env.skipped(text);
+            } catch (_) {}
           }
           break;
         }
@@ -324,6 +328,47 @@
 
     return { applySegments, onTimeupdate, reset };
   }
+
+  const attachFullscreenClose = ({ findPlayer, getLabel, onClose }) => {
+    let button = null;
+    let style = null;
+    CleanupManager.addListener(document, "fullscreenchange", () => {
+      button?.remove();
+      button = null;
+      const fs = document.fullscreenElement;
+      const player = fs && findPlayer(fs);
+      if (!player) return;
+      if (!style) {
+        style = document.createElement("style");
+        style.textContent = `
+          .yt-cpp-fs-close {
+            position: absolute; top: 14px; right: 14px; z-index: 2147483647;
+            display: flex; align-items: center; justify-content: center;
+            width: 40px; height: 40px; padding: 0; border: none; border-radius: 50%;
+            background: rgba(0,0,0,0.55); color: #fff; font: 18px/1 Arial, sans-serif;
+            cursor: pointer; opacity: 0.75; transition: opacity 0.15s, background 0.15s;
+          }
+          .yt-cpp-fs-close:hover { background: rgba(204,0,0,0.9); opacity: 1; }
+          .ytp-autohide .yt-cpp-fs-close { opacity: 0; pointer-events: none; }
+        `;
+        document.head.appendChild(style);
+      }
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = "yt-cpp-fs-close";
+      button.textContent = "✖";
+      button.title = getLabel();
+      button.setAttribute("aria-label", button.title);
+      for (const type of ["mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend", "dblclick"]) {
+        button.addEventListener(type, (e) => e.stopPropagation());
+      }
+      button.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onClose();
+      });
+      player.appendChild(button);
+    });
+  };
 
   if (window.self !== window.top) {
     const ID = "embedded-youtube-fix";
@@ -401,6 +446,7 @@
     document.addEventListener("timeupdate", _sbSession.onTimeupdate, true);
 
     let _pendingRate = null;
+    let _fsCloseAttached = false;
     const _applyPendingRate = (video) => {
       if (_pendingRate === null || !video || document.querySelector(".ad-showing")) return;
       video.playbackRate = _pendingRate;
@@ -440,6 +486,15 @@
         }
         if (data.type === "SET_QUALITY" && player) applyPlayerQuality(player, data.value);
         if (data.type === "SET_REPLAY_HOLD") applyReplayHold(player, video, !!data.value);
+        if (data.type === "ENABLE_FS_CLOSE" && !_fsCloseAttached) {
+          _fsCloseAttached = true;
+          attachFullscreenClose({
+            findPlayer: (fs) => fs.matches(".html5-video-player") ? fs
+              : Array.from(fs.querySelectorAll(".html5-video-player")).find((el) => el.clientWidth > 0) || null,
+            getLabel: () => String(data.value || "Close"),
+            onClose: () => window.parent.postMessage(JSON.stringify({ type: "CLOSE_POPUP" }), "*"),
+          });
+        }
       } catch (err) {}
     });
 
@@ -2591,6 +2646,11 @@
   const _postToFrame = (frame, type, value) =>
     frame?.contentWindow?.postMessage(JSON.stringify({ type, value }), "*");
 
+  const _applyStartPrefs = (send) => {
+    if (_playbackRate !== 1) send("SET_SPEED", _playbackRate);
+    send("SET_QUALITY", "auto");
+  };
+
   const _postEndScreen = (win) =>
     win?.postMessage(JSON.stringify({ type: "SET_END_SCREEN", value: !!getCfg("ytShowEndScreen") }), "*");
   const _applyEndScreen = (overlay, on) => {
@@ -2611,9 +2671,14 @@
       if (typeof data.text === "string" && data.text) _sbPageToast(data.text);
       return;
     }
+    if (data.type === "CLOSE_POPUP") {
+      if (frame === popup) hidePlayer(persistentOverlay);
+      return;
+    }
     if (data.type !== "SB_READY") return;
     _postEndScreen(e.source);
     if (frame === popup) {
+      _postToFrame(frame, "ENABLE_FS_CLOSE", txt("close"));
       if (_playbackRate !== 1) _postToFrame(frame, "SET_SPEED", _playbackRate);
     } else if (document.body.classList.contains("yt-preview-playing")) {
       _postToFrame(frame, "PAUSE");
@@ -2680,6 +2745,16 @@
       }, 480);
     };
 
+    let settling = false;
+    const ready = () => {
+      if (dismissed || settling || hold) return;
+      settling = true;
+      window.removeEventListener("message", canplayHandler);
+      if (_activeCanplayHandler === canplayHandler) _activeCanplayHandler = null;
+      clearTimeout(safeTimer);
+      setTimeout(() => dismiss(true), settleDelay);
+    };
+
     const canplayHandler = (e) => {
       if (e.origin !== "https://www.youtube.com") return;
       if (e.data !== "__YT_CANPLAY__") return;
@@ -2688,10 +2763,7 @@
         if (_activeCanplayHandler === canplayHandler) _activeCanplayHandler = null;
         return;
       }
-      window.removeEventListener("message", canplayHandler);
-      if (_activeCanplayHandler === canplayHandler) _activeCanplayHandler = null;
-      clearTimeout(safeTimer);
-      setTimeout(() => dismiss(true), settleDelay);
+      ready();
     };
     if (!hold) {
       _activeCanplayHandler = canplayHandler;
@@ -2974,7 +3046,7 @@
 
     document.body.appendChild(ov);
     _activeTransitionDismiss = dismiss;
-    return { dismiss };
+    return { dismiss, ready };
   }
 
   function calculatePlayerSize(shorts = false) {
@@ -3195,6 +3267,13 @@
       _directTune();
       _directSponsor?.onTimeupdate(e);
     }, true);
+    box.addEventListener("ended", () => {
+      if (!_directCurrent?.overlay._isShorts) return;
+      if (box.querySelector(".ad-showing") || box.classList.contains("ad-showing")) return;
+      const player = _directPlayer();
+      player?.seekTo?.(0, true);
+      player?.playVideo?.();
+    }, true);
     const keepKeys = (e) => { if (e.key !== "Escape") e.stopPropagation(); };
     box.addEventListener("keydown", keepKeys);
     box.addEventListener("keyup", keepKeys);
@@ -3247,7 +3326,7 @@
     const factory = _directFactory();
     if (!host || !factory) { hooks.onFail(); return; }
 
-    const state = { overlay, videoId, hooks, played: false, tuned: false, timer: 0 };
+    const state = { overlay, videoId, hooks, played: false, tuned: false, timer: 0, errorTimer: 0 };
     _directCurrent = state;
     host.style.display = "block";
 
@@ -3280,6 +3359,13 @@
     };
     state.timer = setTimeout(() => fail("no playback before timeout"), DIRECT_TIMEOUT_MS);
     setTimeout(checkStatus, 250);
+    let errorSeen = 0;
+    state.errorTimer = setInterval(() => {
+      if (!state.played) return;
+      const error = _directBox?.querySelector(".ytp-error");
+      errorSeen = error?.getClientRects().length ? errorSeen + 1 : 0;
+      if (errorSeen >= 2) fail("player error during playback", false);
+    }, 2000);
     _prefetchSponsor(videoId);
 
     try {
@@ -3311,6 +3397,7 @@
     if (!state) return;
     _directCurrent = null;
     clearTimeout(state.timer);
+    clearInterval(state.errorTimer);
     _silenceDirect();
     _directSponsor?.reset();
     const host = state.overlay.querySelector("#yt-cpp-direct");
@@ -3374,7 +3461,7 @@
       const frame = ev.target;
       setTimeout(() => {
         _postToFrame(frame, "GET_QUALITY");
-        _postToFrame(frame, "SET_QUALITY", "auto");
+        _applyStartPrefs((type, value) => _postToFrame(frame, type, value));
       }, 2000);
     };
   }
@@ -3423,10 +3510,7 @@
         overlay._watchdogAbort?.abort();
         if (getCfg("ytTransitionEnabled")) _startTransition(overlay);
         _openDirect(overlay, videoId, {
-          onPlaying: () => {
-            const state = _directCurrent;
-            setTimeout(() => { if (_directCurrent === state) overlay._transHandle?.dismiss(true); }, 150);
-          },
+          onPlaying: () => overlay._transHandle?.ready(),
           onContent: () => overlay._tuneDirect?.(),
           onFail: () => {
             iframe.style.display = "";
@@ -3472,6 +3556,19 @@
     overlay.style.zIndex = "-9999";
     overlay.style.pointerEvents = "none";
   }
+
+  attachFullscreenClose({
+    findPlayer: (fs) => {
+      if (!_directCurrent || !_directBox) return null;
+      const player = _directBox.matches(".html5-video-player")
+        ? _directBox : _directBox.querySelector(".html5-video-player");
+      if (!player) return null;
+      if (fs.contains(player)) return player;
+      return player.contains(fs) ? fs : null;
+    },
+    getLabel: () => txt("close"),
+    onClose: () => hidePlayer(persistentOverlay),
+  });
 
   function attachIframeWatchdog(iframeRef) {
     let failCount = 0;
@@ -3765,8 +3862,7 @@
     CleanupManager.addListener(window, "message", messageListener);
 
     overlay._tuneDirect = () => {
-      if (_playbackRate !== 1) _directControl("SET_SPEED", _playbackRate);
-      _directControl("SET_QUALITY", "auto");
+      _applyStartPrefs(_directControl);
       const state = _directCurrent;
       setTimeout(() => {
         if (_directCurrent !== state) return;
